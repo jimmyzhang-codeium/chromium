@@ -196,6 +196,11 @@ public class DataSharingTabGroupUtils {
 
     private static boolean willRemoveAllTabsInGroup(
             TabModel tabModel, List<SavedTabGroupTab> savedTabs, List<Tab> tabsToRemove) {
+        Set<Integer> tabIdsToRemove = new HashSet<>();
+        for (Tab tab : tabsToRemove) {
+            tabIdsToRemove.add(tab.getId());
+        }
+
         boolean areAllAlreadyClosing = true;
         for (SavedTabGroupTab savedTab : savedTabs) {
             // First check that we have local IDs for the tab. It is possible that we don't if the
@@ -226,13 +231,9 @@ public class DataSharingTabGroupUtils {
                     assert false : "Not reached.";
             }
 
-            // If any of the tabs in the saved group are missing from the list of tabsToRemove we
-            // can assume the collaboration will not be destroyed and early out. This check is
-            // technically O(n^2) if every group is a collaboration and all tabs are closing. We
-            // could optimize this with sets, but then the average case performance is likely to
-            // be worse as realistically very few entries will be shared. We can revisit this if we
-            // start seeing ANRs or other issues.
-            if (!tabsToRemoveContains(tabsToRemove, localTabId)) {
+            // Use O(1) HashSet lookup instead of O(n) linear search.
+            // This optimization reduces complexity from O(n^2) to O(n) for tab removal operations.
+            if (!tabIdsToRemove.contains(localTabId)) {
                 return false;
             }
         }
@@ -252,12 +253,6 @@ public class DataSharingTabGroupUtils {
         return TabPresence.NOT_IN_WINDOW;
     }
 
-    private static boolean tabsToRemoveContains(List<Tab> tabsToRemove, int tabId) {
-        for (Tab tab : tabsToRemove) {
-            if (tab.getId() == tabId) return true;
-        }
-        return false;
-    }
 
     /**
      * @param collaborationId The sharing ID associated with the group.
